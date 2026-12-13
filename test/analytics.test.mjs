@@ -75,3 +75,30 @@ test('incomplete probes and teacher overrides use the latest observable gap', ()
   probe.confirmed = false;
   assert.equal(view('teacher-s01',db).analytics.gaps.find(g => g.competency === 'READ-WORD').flagged,before);
 });
+
+test('daily self-report is teacher-only, upserts, validates dates and contributes one teacher-day', async () => {
+  const {applyEvent, localDate, addDays} = await import('../core/workflow.mjs');
+  const db = structuredClone(base), today = localDate();
+  const record = (user, date, minutes, more = {}) => applyEvent(db,account(user),
+    {id:'time-'+Math.random().toString(36).slice(2),type:'logTime',payload:{date,minutes,...more}});
+  assert.throws(() => record('headteacher-s01',today,3), e => e.status === 403);
+  assert.throws(() => record('teacher-s01',today,3,{teacherId:'teacher-s02'}), e => e.status === 403);
+  assert.throws(() => record('teacher-s01',addDays(today,1),3), /future/);
+  for (const value of [-1,1441,0.5,NaN,'10',null]) assert.throws(() => record('teacher-s01',today,value), /minutes/);
+  record('teacher-s01',today,6);
+  record('teacher-s01',today,0);
+  record('teacher-s01',addDays(today,-1),10);
+  assert.equal(db.logging.length,2);
+  assert.equal(view('teacher-s01',db).analytics.recordingBurden.medianMinutes,5);
+  assert.equal(view('headteacher-s01',db).logging.length,0);
+  assert.equal(view('teacher-s02',db).logging.length,0);
+  assert.equal(view('headteacher-s01',db).analytics.recordingBurden.teacherDays,2);
+  for (let day=2;day<12;day++) record('teacher-s01',addDays(today,-day),5);
+  assert.deepEqual(view('block',db).analytics.recordingBurden,
+    {medianMinutes:null,teacherDays:null,teachersReporting:null,suppressed:true});
+  for (let s=2;s<=10;s++) record('teacher-s'+String(s).padStart(2,'0'),today,5);
+  assert.equal(view('mentor-c01',db).analytics.recordingBurden.suppressed,true);
+  assert.deepEqual(view('block',db).analytics.recordingBurden,
+    {medianMinutes:5,teacherDays:21,teachersReporting:10,suppressed:false});
+  assert.deepEqual(view('admin',db).logging,[]);
+});

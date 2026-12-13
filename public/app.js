@@ -2,6 +2,7 @@ import * as client from './client.js';
 import {renderClassroom} from './classroom.js';
 import {renderOperations} from './operations.js';
 import {renderJudge} from './judge.js';
+import {renderTimeLog} from './time-log.js';
 
 const app=document.querySelector('#app');
 let lang=localStorage.getItem('setu-language') || 'en';
@@ -59,6 +60,7 @@ function draw(){
   syncBadge();
   const root=document.querySelector('#main');const ctx={root,view,user,lang,t,go,mutate,refresh,notice,switchRole,resetDemo};
   if(page==='judge')renderJudge(ctx);else if(['learners','assessments','groups','activities','interventions'].includes(page))renderClassroom(ctx,page);else renderOperations(ctx,page);
+  if(page==='overview' && user.role==='teacher')renderTimeLog(ctx,root);
   document.title=label(page)+' · Shiksha Setu';
 }
 function entry(){

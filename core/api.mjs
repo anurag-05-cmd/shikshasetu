@@ -65,9 +65,17 @@ function checkExpected(state, expected, event) {
     throw fail('Another user changed this record. Review the latest version before syncing.',409);
 }
 
+function postAction(path) {
+  return ['/api/events','/api/view','/api/login','/api/reset','/api/logout'].includes(path) ? path.slice(5) : 'other';
+}
+async function auditAccess(db, actor, action, status) {
+  if (!actor) return;
+  await db.prepare('INSERT INTO access_log VALUES(?,?,?,?,?)').bind(actor.workspaceId,actor.id,action,status,now()).run();
+}
 export async function api(request,db) {
   const url = new URL(request.url);
   const path = url.pathname;
+  let actor=null;
   try {
     const post = request.method === 'POST';
     if (!post && request.method !== 'GET') return json({error:'Method unavailable'},405);
@@ -75,7 +83,7 @@ export async function api(request,db) {
     const token = /(?:^|;\s*)setu_session=([a-f0-9-]{36})/.exec(request.headers.get('cookie') || '')?.[1];
     const hash = token ? await digest(token) : '';
     const session = hash && await db.prepare('SELECT * FROM sessions WHERE token_hash=? AND expires>?').bind(hash,now()).first();
-    const actor = session && account(session.actor,session.room_id);
+    actor = session && account(session.actor,session.room_id);
     const cookie = (value,age) => 'setu_session='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age+(url.protocol==='https:'?'; Secure':'');
     let body={};
     if(post){
@@ -91,20 +99,25 @@ export async function api(request,db) {
       if(!reset && (!account(alias,'') || body.password!=='SetuDemo3!')) throw fail('Check your demo username and password.',401);
       await db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now()).run();
       await db.prepare('DELETE FROM rooms WHERE expires<=?').bind(now()).run();
-      const roomId=!reset && session ? session.room_id : await newRoom(db);
+      await db.prepare('DELETE FROM access_log WHERE recorded_at<=?').bind(now()-lifetime).run();
+      const current=!reset && session && await db.prepare('SELECT id FROM rooms WHERE id=? AND expires>?').bind(session.room_id,now()).first();
+      const roomId=current ? current.id : await newRoom(db);
       const key=crypto.randomUUID(), user=account(alias,roomId);
       await db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').bind(await digest(key),roomId,user.id,now()+lifetime).run();
       if(session) await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(hash).run();
       if(reset) await db.prepare('DELETE FROM rooms WHERE id=?').bind(session.room_id).run();
+      await auditAccess(db,user,reset?"reset":"login",200);
       return json({user},200,{'set-cookie':cookie(key,lifetime)});
     }
     if(post && path==='/api/logout'){
+      await auditAccess(db,actor,'logout',200);
       if(hash) await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(hash).run();
       return json({ok:true},200,{'set-cookie':cookie('',0)});
     }
     if(!actor) throw fail('Sign in to your demonstration workspace.',401);
     if(!post && path==='/api/view'){
       const {state,revision}=await room(db,actor.workspaceId);
+      await auditAccess(db,actor,'read_view',200);
       return json({...makeView(state,actor),user:actor,revision});
     }
     if(post && path==='/api/events'){
@@ -133,6 +146,7 @@ export async function api(request,db) {
     }
     return json({error:'Unknown endpoint.'},404);
   } catch(error){
+    if(actor && error.status) await auditAccess(db,actor,postAction(path),error.status).catch(()=>{});
     if(!error.status) console.error('Shiksha Setu API:',error.message);
     return json({error:error.status?error.message:'The service could not complete the request.'},Number.isInteger(error.status)?error.status:500);
   }

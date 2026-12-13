@@ -185,13 +185,18 @@ function analytics(records, protect, today, holidays, logging) {
     }
     smallRows.forEach(s => { s.learnerCount = null; });
   }
-  const teacherDays = indexMany(logging, r => r.teacherId + '/' + r.date);
+  const teachersReporting = distinct(logging.map(row => row.teacherId)).size;
+  const hideTime = protect && teachersReporting > 0 && teachersReporting < 10;
+  const recordingBurden = hideTime
+    ? { medianMinutes:null, teacherDays:null, teachersReporting:null, suppressed:true }
+    : { medianMinutes:median(logging.map(row => row.seconds / 60)), teacherDays:logging.length,
+        teachersReporting, suppressed:false };
   return { ...data, schoolCount: schools.length, learnerCount: protect && learners.length < 10 ? null : learners.length,
     openRequests: requests.filter(r => !terminal.has(r.status)).length, overdueRequests: overdue.length,
     medianResponseDays: median(complete.map(r => days(r.createdDate, r.completedDate))),
     onTimeVerification: rate(onTime.length, eligible.length), materialFulfilment: fulfilment('materials'),
     trainingCompletion: fulfilment('training'), metricsBySchool: counts,
-    recordingBurden: { medianMinutes: median([...teacherDays.values()].map(rows => rows.reduce((sum, r) => sum + r.seconds, 0) / 60)), teacherDays: teacherDays.size },
+    recordingBurden,
     targets: { supportPercent: 80, supportSchoolDays: 7, reassessmentPercent: 75, reassessmentDays: 14,
       responseDays: 14, verificationPercent: 75, burdenMinutes: 10, suppressionMinimum: 10 } };
 }
@@ -221,7 +226,7 @@ export function makeView(db, user, now = new Date()) {
   const records = { schools, learners, requests, competencies: db.competencies || catalogue,
     assessments: scope(db.assessments), cycles: scope(db.cycles) };
   const today = clampDate(now);
-  const logging = (db.logging || []).filter(r => schoolIds.has(r.schoolId) && (role !== 'teacher' || r.teacherId === id) && Number.isFinite(r.seconds));
+  const logging = (db.logging || []).filter(r => schoolIds.has(r.schoolId) && (role !== 'teacher' || r.teacherId === id) && r.source === 'teacher-self-report' && Number.isFinite(r.seconds));
   const operationalUsers = (db.users || []).filter(u => ['block','admin'].includes(u.role) || schoolIds.has(u.schoolId) ||
     (u.role === 'mentor' && schools.some(s => s.clusterId === u.clusterId)));
   const owners = operationalUsers.map(({id, role, name, schoolId, clusterId}) => ({id, role, name, schoolId, clusterId}));
@@ -231,6 +236,7 @@ export function makeView(db, user, now = new Date()) {
   const pattern = aliases.length ? new RegExp(aliases.map(escapeRegex).join('|'), 'giu') : null;
   const redact = value => typeof value === 'string' && pattern ? value.replace(pattern, '[learner]') : value;
   return { synthetic: true, today, user: { id, role, name: user.name || owners.find(o => o.id === id)?.name, schoolId, clusterId },
+    logging: role === 'teacher' ? logging : [],
     schools, owners, users: owners, competencies: records.competencies, activities: db.activities,
     learners: local ? learners.map(l => ({ ...l, name: index.get(l.id) || l.id })) : [], identities,
     assessments: local ? records.assessments : [], cycles: local ? records.cycles : [],

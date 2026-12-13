@@ -4,6 +4,8 @@
 
 A working Grade 3 foundational learning pilot for rural West Bengal. Teachers diagnose a competency, decide who needs help, run a short activity and reassess. A persistent gap can become a support request with an owner, deadline, completion record and independent school verification.
 
+![Teacher dashboard showing the learning cycle and priority queue](docs/classroom-overview.png)
+
 ## Run in one minute
 
 Install **Node.js 22.14 or later**. The app has zero runtime npm dependencies. Git clone, then run:
@@ -50,7 +52,7 @@ Every fresh browser session begins in its own synthetic workspace. Switch roles 
 - **Reassessment:** at least 75% of supported learners are reassessed within 14 calendar days of first activity.
 - **Learning progress:** report comparable observed changes separately for literacy and numeracy, with sample sizes, missing endlines and uncertainty. There is no fixed progress target.
 - **Administrative response:** median request-to-first-completed action at most 14 days. At least 75% of due actions should be verified on time.
-- **Recording burden:** pilot target below 10 extra minutes per teacher per day. No measured field time is claimed.
+- **Recording burden:** pilot target below 10 extra minutes per teacher per day. Teachers can enter their extra recording minutes for a day. The median uses one entry per teacher-day. Regional reporting requires ten distinct reporters. No measured field time is claimed.
 
 All figures are synthetic. The initial dataset contains 10 schools, 300 Grade 3 learners, staff for two clusters, assessments, attendance, activities, cycles and tickets in multiple states. The 12-week pilot design is a before/after evaluation. Dashboard movements are descriptive.
 
@@ -86,7 +88,7 @@ docker volume create setu-data
 docker run --rm -p 4173:4173 -v setu-data:/app/var shiksha-setu
 ```
 
-Place an HTTPS reverse proxy in front of the container for public use. Configure a single application instance with the mounted SQLite volume. A static-file host alone cannot serve the API.
+Place an HTTPS reverse proxy in front of the container for public use and pass its exact external origin via `-e PUBLIC_ORIGIN=https://your-demo.example.org`. This enables secure cookies and origin checks behind TLS termination. Configure a single application instance with the mounted SQLite volume. A static-file host alone cannot serve the API. See [Worker deployments](DEPLOYMENT.md) for the Cloudflare Workers and D1 configuration and the standalone Sites build.
 
 ## Relationship to existing programmes
 

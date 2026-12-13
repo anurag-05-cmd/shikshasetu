@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync, existsSync, mkdirSync, statSync} from 'node:fs';
+import {readFileSync, existsSync, mkdirSync, readdirSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve, dirname, extname, sep} from 'node:path';
 import {api} from './core/api.mjs';
@@ -10,16 +10,19 @@ const dbPath=resolve(process.env.SETU_DB || resolve(base,'var/setu.sqlite'));
 mkdirSync(dirname(dbPath),{recursive:true});
 const sqlite=new DatabaseSync(dbPath);
 sqlite.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;');
-sqlite.exec(readFileSync(resolve(base,'drizzle/0000_demo.sql'),'utf8'));
+for (const file of readdirSync(resolve(base,'drizzle')).filter(name => name.endsWith('.sql')).sort()) {
+  sqlite.exec(readFileSync(resolve(base,'drizzle',file),'utf8'));
+}
 const db={prepare(sql){const stmt=sqlite.prepare(sql);return {bind(...args){
   return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})};
 }}}};
 const publicRoot=resolve(base,process.env.SETU_STATIC==='dist'?'dist/client':'public');
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
+const configuredOrigin=process.env.PUBLIC_ORIGIN ? new URL(process.env.PUBLIC_ORIGIN).origin : null;
 const host=process.env.HOST || '127.0.0.1';
 const port=Number(process.env.PORT || 4173);
 export const server=http.createServer(async(req,res)=>{
-  const origin='http://'+(req.headers.host || host);
+  const origin=configuredOrigin || ('http://'+(req.headers.host || host));
   try{
     const url=new URL(req.url,origin);
     res.setHeader('X-Content-Type-Options','nosniff');

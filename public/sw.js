@@ -2,7 +2,7 @@
    the teacher-scoped IndexedDB snapshot and its explicit expiry. */
 const CACHE = 'setu-shell-v1';
 const SHELL = [
-  '/', '/index.html', '/app.js', '/styles.css', '/client.js',
+  '/', '/index.html', '/app.js', '/time-log.js', '/styles.css', '/client.js',
   '/classroom.js', '/classroom.css', '/operations.js', '/operations.css',
   '/judge.js', '/judge.css', '/domain/workflow.mjs', '/manifest.webmanifest',
   '/icon.svg', '/icon-192.png', '/icon-512.png'

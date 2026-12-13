@@ -313,6 +313,22 @@ function saveSchool(db,user,id,p) {
     district:sibling?.district || '',state:'West Bengal',category:'Rural government primary',synthetic:true});
   return {id};
 }
+function recordLoggingTime(db,user,id,p) {
+  allowed(user,['teacher']);
+  schoolScope(db,user,user.schoolId);
+  need((p.teacherId == null || p.teacherId === user.id) && (p.schoolId == null || p.schoolId === user.schoolId),
+    'Record time for your own classroom only.',403);
+  const date = dateValue(p.date, {pastOnly:true});
+  need(typeof p.minutes === 'number' && Number.isInteger(p.minutes) && p.minutes >= 0 && p.minutes <= 1440,
+    'Enter whole minutes between 0 and 1440.');
+  const logging = db.logging ??= [];
+  const existing = logging.find(r => r.teacherId === user.id && r.date === date);
+  const row = {id:existing?.id ?? id, date, teacherId:user.id, schoolId:user.schoolId, seconds:p.minutes*60, source:'teacher-self-report'};
+  if (existing) Object.assign(existing,row);
+  else insert(logging,row);
+  return {id:row.id, date, minutes:p.minutes};
+}
+
 export function applyEvent(db,user,event) {
   need(user && roles.includes(user.role),'Sign in to a pilot account.',403);
   const id = field(event?.id,'Event ID',120);
@@ -329,6 +345,7 @@ export function applyEvent(db,user,event) {
     case 'miss': return finish(db,user,id,p,true);
     case 'reassess': return reassess(db,user,id,p);
     case 'attendance': return recordAttendance(db,user,id,p);
+    case 'logTime': return recordLoggingTime(db,user,id,p);
     case 'request': return requestSupport(db,user,id,p);
     case 'advance': return advance(db,user,id,p);
     case 'learner': return saveLearner(db,user,id,p);

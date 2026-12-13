@@ -1,6 +1,6 @@
 import { applyEvent, localDate } from '/domain/workflow.mjs';
 
-const classroomEvents = new Set(['assess', 'confirm', 'group', 'schedule', 'groupSchedule', 'complete', 'miss', 'reassess', 'attendance']);
+const classroomEvents = new Set(['assess', 'confirm', 'group', 'schedule', 'groupSchedule', 'complete', 'miss', 'reassess', 'attendance', 'logTime']);
 const cacheLifetime = 12 * 60 * 60 * 1000;
 const storageName = 'shiksha-setu-classroom';
 let active = null;
@@ -225,7 +225,7 @@ export async function mutate(type, payload) {
   if (!session?.user || scope(session.user) !== scope(actor)) throw new Error('The signed-in account changed. Reload this workspace.');
   const rows = await entries(scope(actor));
   const event = {id: crypto.randomUUID(), type, payload: structuredClone(payload)};
-  if (['assess', 'complete', 'miss', 'reassess', 'attendance'].includes(type)) event.payload.date ??= localDate();
+  if (['assess', 'complete', 'miss', 'reassess', 'attendance', 'logTime'].includes(type)) event.payload.date ??= localDate();
   const offlineEligible = actor.role === 'teacher' && classroomEvents.has(type);
   const current = overlay(latest, rows);
   event.expected = expectedRecord(current, type, payload);
