@@ -66,6 +66,17 @@ After a connected teacher login, the service worker caches the application shell
 
 Use the classroom import/export dialog to download a sample, select CSV or JSON and import a compatible synthetic batch. Assessment columns are `schoolId,learnerId,grade,language,date,competency,rubric,probe1,probe2,probe3,result,source`. Use ISO dates, Grade 3, the learner's teaching language, rubric `FLN-PILOT-1`, and probe values `yes`, `no`, `absent` or `unassessed`. The server calculates the result from probes. Roster columns are `schoolId,name,language`. Imported rows are validated together. Use aggregate export from Impact & insights for mentor and block access.
 
+## Verify the demonstration
+
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Domain and HTTP tests covering permissions, scope, proposals and overrides, group assignment, missed sessions, two-cycle escalation, evidence, verifier authority, privacy suppression, imports, server restart and isolation between judges. |
+| `npm run build` | Checks JavaScript syntax, builds production assets, verifies the offline inventory and fingerprints the service worker. |
+| `npm run test:browser` | Starts an isolated production server with a fresh SQLite database and browser profile. At 390 × 844, it clicks all eight walkthrough stages and switches roles three times, opens the verified request and checks for horizontal overflow. At 1440 × 960 it records an offline assessment, reloads, reconnects and checks exactly one stored entry. |
+| `npm run build:worker` | Builds an optional standalone Worker with embedded assets and SQLite/D1 migrations. See [deployment prerequisites](DEPLOYMENT.md). |
+
+The browser test requires desktop Chrome, Chromium or Edge. Set `EDGE_PATH` or `CHROME_PATH` if auto-detection cannot find an installation. To keep screenshots, run `npm run test:browser -- --screenshots ./captures`. Browser timings measure automated interaction and exclude reading time.
+
 ## Architecture and privacy
 
 The requested Laravel/PostgreSQL stack was replaced with a dependency-free **Node.js HTTP API, SQLite and an installable ES-module PWA**. PHP and PostgreSQL were unavailable on the build machine. Native browser modules keep the judge install and offline bundle small. Business rules run on the server and are reused to project offline changes. A role-filtered snapshot is the only application data sent to the client.
